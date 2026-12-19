@@ -8,10 +8,8 @@ const loop=ts=>{if(!M)return;const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if
 function fit(){if(!M)return;const cw=$('#cw'),cv=$('#cv'),k=Math.min(cw.clientWidth/W,cw.clientHeight/H),d=window.devicePixelRatio||1;cv.style.width=W*k+'px';cv.style.height=H*k+'px';cv.width=W*k*d;cv.height=H*k*d;M.cv=cv;M.cx=cv.getContext('2d');M.k=k*d}
 const pz=()=>{paused=!paused},skipM=()=>{if(M&&M.fz<=0)M.skip=1};
 
-/* ---------- 7v7 формація ----------
-   [role, baseX, homeY] — для home команди by = homeY, для away by = H - homeY
-   (симетрично відносно центру поля) */
-const FORM=[[ 'G',220,665],['D',130,560],['D',310,560],['M',100,440],['M',340,440],['F',160,330],['F',280,330]];
+/* ---------- 7v7 формація ---------- */
+const FORM=[['G',220,665],['D',130,560],['D',310,560],['M',100,440],['M',340,440],['F',160,330],['F',280,330]];
 const SHIRT=[1,4,5,8,10,9,11];
 
 function mk(f){
@@ -22,13 +20,12 @@ const team=(t,s)=>FORM.map((r,i)=>({
   n:SHIRT[i],col:t?col(f.opp):col(S.club)
 }));
 const A=team(0,CL[S.club].s),B=team(1,CL[f.opp].s);
-// індекси: G=0, D(l)=1, D(r)=2, M(l)=3, M(r)=4, F(l)=5, F(r)=6
 const uIdx={G:0,D:1,M:3,F:5}[S.pos];
 const u=A[uIdx];
 u.u=1;Object.assign(u,S.st);u.n=7;u.col=KITS[S.kit];u.skin=SK[S.skin];
 return{f,P:[...A,...B],
   ball:{x:W/2,y:H/2,vx:0,vy:0,o:null,lk:null,lt:0,pas:null,tgt:null,ap:0,at:0,last:null},
-  sc:[0,0],mi:-1,N:CFG.len,min:0,mt:'a',mtm:0,fz:0,pend:0,skip:0,msg:'',
+  sc:[0,0],mi:-1,N:CFG.len,min:0,mt:'a',mtm:0,fz:0,pend:0,skip:0,rt:0,msg:'',
   ch:[[],[]],dt:0,u,
   st:{g:0,a:0,po:0,pa:0,tk:0,lo:0,sv:0,sh:0}}
 }
@@ -43,34 +40,34 @@ function nextMoment(){const m=M;m.mi++;
 if(m.mi>=m.N){const p=m.min;m.min=90;bgGoals(90-p);return fin()}
 const prev=m.min;m.min=cl(Math.round((m.mi+.5)*90/m.N+rnd(-2,2)),prev+1,89);
 const bg=m.mi?bgGoals(m.min-prev):'';m.mt=pickT();m.mtm=0;m.skip=0;lay();
-m.fz=bg?2.4:1.5;m.msg=`${prev<45&&m.min>=45?'Перерва · ':''}${m.min}' ${MT[m.mt]}${bg}`;
+m.fz=bg?2.6:1.9;m.rt=1.0;
+m.msg=`${prev<45&&m.min>=45?'Перерва · ':''}${m.min}' ${MT[m.mt]}${bg}`;
 $('#sc').textContent=m.sc[0]+':'+m.sc[1];$('#tm').textContent=m.min+"'"}
 
 function lay(){const m=M,t=m.mt,b=m.ball,g=S.pos=='G';
-// розставляємо всіх по своїх зонах + зсув залежно від фази (атака/оборона)
 for(const p of m.P){
   let dy=0;
   if(p.role!='G'){
     dy=t=='a'
-      ?(p.team?-44:-69)                       // user атакує: свої вгору, чужі трохи вгору (назад)
-      :(p.team?(g?138:75):({D:12,M:38,F:6})[p.role]); // user захищається: чужі вниз (в атаку), свої назад
+      ?(p.team?-44:-69)
+      :(p.team?(g?138:75):({D:12,M:38,F:6})[p.role]);
   }
   p.hx=cl(p.bx+rnd(-25,25),35,W-35);
   p.hy=p.by+dy;
-  p.x=p.hx;p.y=p.hy;p.vx=p.vy=0;p.face=p.team?1.57:-1.57;p.dash=0;p.dcd=0;p.tcd=0;
+  p.x=p.hx;p.y=p.hy;p.vx=p.vy=0;p.face=p.team?1.57:-1.57;
+  p.dash=0;p.dcd=0;p.tcd=0;p.ht=0;
 }
-// ключовий гравець, що отримує мʼяч на старті моменту
 let o;
 if(t=='a'){
-  if((S.pos=='F'||S.pos=='M')&&Math.random()<.6) o=m.u;
+  if((S.pos=='F'||S.pos=='M')&&Math.random()<.6)o=m.u;
   else{const c=m.P.filter(p=>p.team==0&&p.role=='M'&&!p.u);o=c[ri(0,c.length-1)]}
 }else{
   const c=m.P.filter(p=>p.team==1&&p.role==(g?'F':'M'));o=c[ri(0,c.length-1)]
 }
-o.x=cl(o.x,140,300);
-o.y=t=='a'?400:(g?500:375);
+o.x=cl(o.x,140,W-140);
+o.y=t=='a'?400:(g?440:375);
 o.face=t=='a'?-1.57:1.57;
-Object.assign(b,{o,vx:0,vy:0,pas:null,tgt:null,lk:null,ap:0,last:o,x:o.x,y:o.y})}
+Object.assign(b,{o,vx:0,vy:0,pas:null,tgt:null,lk:null,lt:0,ap:0,at:0,last:o,x:o.x,y:o.y})}
 
 function fin(){cancelAnimationFrame(raf);const m=M;M=null;snd('w');after(m.f,m.sc[0],m.sc[1],m.st,0)}
 
@@ -133,12 +130,11 @@ if(b.o===p){p.ht=(p.ht||0)+dt;
   if(p.role=='G'){mv(p,0,0,0);if(p.ht>.8){const q=bestMate(p);if(q)passTo(p,q,.1)}return}
   const gd=Math.hypot(cx-p.x,gy-p.y);
   const blk=opps.find(o=>o.role!='G'&&Math.hypot(o.x-p.x,o.y-p.y)<38&&(o.y-p.y)*dir>0);
-  // Атака: частіше б'ємо, довший радіус, раніше вирішуємось
-  if(gd<220&&p.ht>.2&&(!blk||gd<130)&&Math.random()<dt*6){
+  if(m.rt<=0&&gd<220&&p.ht>.2&&(!blk||gd<130)&&Math.random()<dt*6){
     const ax=cx+rnd(-40,40);
     return shoot(p,Math.atan2(gy-p.y,ax-p.x),(100-p.sht)/100*.30);
   }
-  if(p.ht>.4&&(blk&&Math.random()<dt*5||Math.random()<dt*.5)){
+  if(m.rt<=0&&p.ht>.4&&(blk&&Math.random()<dt*5||Math.random()<dt*.5)){
     const q=bestMate(p);if(q&&(q.y-p.y)*dir>-30)return passTo(p,q,(100-p.pas)/100*.25);
   }
   let tx=cx,ty=gy;
@@ -157,7 +153,6 @@ if(b.tgt===p&&!b.o){tw(b.x,b.y);return}
 if(m.ch[p.team].includes(p)){tw(b.x+b.vx*.2,b.y+b.vy*.2);return}
 const mate=b.o&&b.o.team==p.team;
 
-// без мʼяча й не в чейзі: півзахисники й захисники перекривають, форварди відкриваються
 if(!mate&&p.role!='F'){
   let o=null,bd=1e9;
   for(const q of opps){if(q.role=='G')continue;
@@ -177,9 +172,9 @@ snd('g');vib(t==0?[80,40,80]:[200])}
 
 function upd(dt){const m=M,b=m.ball;m.dt=dt;
 if(m.fz>0){m.fz-=dt;if(m.fz<=0&&m.pend){m.pend=0;nextMoment()}return}
+if(m.rt>0)m.rt-=dt;
 m.mtm+=dt;b.lt-=dt;b.at-=dt;
 
-// хто біжить за мʼячем (2-3 гравці на команду для 7v7)
 m.ch=[[],[]];
 for(const t of[0,1]){
   if(b.o&&b.o.team==t)continue;
@@ -197,18 +192,15 @@ for(const p of m.P){
   if(Math.hypot(p.vx,p.vy)>12)p.face=Math.atan2(p.vy,p.vx);
 }
 
-// колізії гравців (14 тіл)
 const np=m.P.length;
 for(let i=0;i<np;i++)for(let j=i+1;j<np;j++){
   const a=m.P[i],c=m.P[j],dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy);
   if(d<2*R-2&&d>.1){const f=(2*R-2-d)/2/d;a.x-=dx*f;a.y-=dy*f;c.x+=dx*f;c.y+=dy*f}
 }
 
-// фізика мʼяча
 if(b.o){const o=b.o;b.x=o.x+Math.cos(o.face)*(R+3);b.y=o.y+Math.sin(o.face)*(R+3);b.vx=o.vx;b.vy=o.vy}
 else{b.x+=b.vx*dt;b.y+=b.vy*dt;const f=Math.pow(.35,dt);b.vx*=f;b.vy*=f}
 
-// голи й борти
 if(b.y<0||b.y>H){
   if(b.x>GL&&b.x<GR)return goal(b.y<0?0:1);
   if(!b.o){b.y=b.y<0?BR:H-BR;b.vy*=-.8}
@@ -216,7 +208,6 @@ if(b.y<0||b.y>H){
 if(!b.o){if(b.x<BR){b.x=BR;b.vx*=-.8}if(b.x>W-BR){b.x=W-BR;b.vx*=-.8}}
 else b.x=cl(b.x,2,W-2);
 
-// підбори мʼяча
 for(const p of m.P){
   if(b.o===p)continue;
   if(Math.hypot(b.x-p.x,b.y-p.y)>=R+BR+3)continue;
@@ -229,8 +220,8 @@ for(const p of m.P){
       else{b.vx*=-.5;b.vy*=-.5;b.vx+=rnd(-90,90);b.lk=p;b.lt=.4}
     }else if(sp<400)take(p);
   }else if(b.o.team!=p.team&&p.tcd<=0){
-    // 🔥 ФІКС БАГА: якщо мʼяч тримає воротар (будь-якої команди) — відібрати НЕ можна
     if(b.o.role=='G')continue;
+    if(!p.u&&m.rt>0)continue;
     const o=b.o;p.tcd=.7;
     if(Math.random()<.3+(p.def-o.dri)/220+(p.dash>0?.25:0)){
       if(p.u)m.st.tk++;if(o.u)m.st.lo++;o.tcd=.6;take(p)
@@ -238,21 +229,21 @@ for(const p of m.P){
   }
 }
 
-// кінець ключового моменту (пропорційно до H)
 let end=m.mtm>20||m.skip;
 if(m.mtm>2&&b.o){
-  if(m.mt=='a')end=end||(b.o.team==1&&b.y>H/2);   // user атакує: суперник заволодів на нашій половині
-  else end=end||(b.o.team==0&&b.y<H/2);           // user захищається: ми заволоділи на їхній половині
+  if(m.mt=='a')end=end||(b.o.team==1&&b.y>H/2);
+  else end=end||(b.o.team==0&&b.y<H/2);
 }
 if(end){m.fz=.9;m.pend=1;m.msg='';snd('w')}}
 
 /* ---------- Рендер поля ---------- */
 function draw(){const m=M,x=m.cx,b=m.ball;x.setTransform(m.k,0,0,m.k,0,0);
 
-// 1) Діагональні смуги трави (преміум-вигляд)
-const stripes=10,sw=W/stripes,slant=H*0.5;
-for(let i=-3;i<stripes+1;i++){
-  x.fillStyle=i%2?'#1d7a46':'#186b3e';
+x.fillStyle='#186b3e';x.fillRect(0,0,W,H);
+const stripes=10,sw=W/stripes,slant=H*0.55;
+const i0=-Math.ceil(slant/sw)-1;
+for(let i=i0;i<stripes+1;i++){
+  x.fillStyle=i%2?'#1d7a46':'#176a3c';
   x.beginPath();
   x.moveTo(i*sw,0);
   x.lineTo((i+1)*sw,0);
@@ -261,33 +252,25 @@ for(let i=-3;i<stripes+1;i++){
   x.closePath();x.fill();
 }
 
-// 2) Вінєтка для глибини
 const gv=x.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.78);
-gv.addColorStop(0,'transparent');gv.addColorStop(1,'rgba(0,0,0,.45)');
+gv.addColorStop(0,'transparent');gv.addColorStop(1,'rgba(0,0,0,.35)');
 x.fillStyle=gv;x.fillRect(0,0,W,H);
 
-// 3) Розмітка поля
 x.strokeStyle='#ffffffcc';x.lineWidth=2.5;
 x.strokeRect(6,6,W-12,H-12);
-// центральна лінія + коло + точка
 x.beginPath();x.moveTo(6,H/2);x.lineTo(W-6,H/2);x.stroke();
 x.beginPath();x.arc(W/2,H/2,50,0,7);x.stroke();
 x.fillStyle='#ffffffcc';x.beginPath();x.arc(W/2,H/2,3,0,7);x.fill();
-// штрафні майданчики
 x.strokeRect(W/2-95,6,190,120);
 x.strokeRect(W/2-95,H-126,190,120);
-// воротарські
 x.strokeRect(W/2-55,6,110,48);
 x.strokeRect(W/2-55,H-54,110,48);
-// штрафні дуги (півколо біля штрафного)
 x.beginPath();x.arc(W/2,6+120,42,0,Math.PI);x.stroke();
 x.beginPath();x.arc(W/2,H-126,42,Math.PI,Math.PI*2);x.stroke();
-// кутові дуги
 for(const [cx,cy,sa,ea] of [[6,6,0,Math.PI/2],[W-6,6,Math.PI/2,Math.PI],[6,H-6,-Math.PI/2,0],[W-6,H-6,Math.PI,Math.PI*1.5]]){
   x.beginPath();x.arc(cx,cy,12,sa,ea);x.stroke();
 }
 
-// 4) Ворота з сіткою і стійками
 x.fillStyle='#0a1020';x.fillRect(GL,0,GR-GL,8);
 x.fillStyle='#0a1020';x.fillRect(GL,H-8,GR-GL,8);
 x.strokeStyle='#ffffff44';x.lineWidth=1;
@@ -300,14 +283,12 @@ for(let gy=2;gy<8;gy+=2){
   x.beginPath();x.moveTo(GL,gy);x.lineTo(GR,gy);x.stroke();
   x.beginPath();x.moveTo(GL,H-gy);x.lineTo(GR,H-gy);x.stroke();
 }
-// стійки
 x.fillStyle='#ffffff';
 x.fillRect(GL-3,0,4,14);
 x.fillRect(GR-1,0,4,14);
 x.fillRect(GL-3,H-14,4,14);
 x.fillRect(GR-1,H-14,4,14);
 
-// 5) Гравці + мʼяч
 x.textAlign='center';x.textBaseline='middle';x.font='bold 12px sans-serif';
 for(const p of m.P){
   x.fillStyle='#0004';x.beginPath();x.ellipse(p.x+2,p.y+3,R,R*.8,0,0,7);x.fill();
@@ -319,21 +300,17 @@ for(const p of m.P){
   x.fillStyle=wh?'#000':'#fff';x.lineWidth=2.5;x.strokeStyle=wh?'#fff':'#000a';
   x.strokeText(p.n,p.x,p.y+.5);x.fillText(p.n,p.x,p.y+.5);
 }
-// маркер над твоїм гравцем
 const u=m.u;x.fillStyle='#ffe44d';
 x.beginPath();x.moveTo(u.x,u.y-R-4);x.lineTo(u.x-6,u.y-R-14);x.lineTo(u.x+6,u.y-R-14);x.fill();
 
-// мʼяч
 x.fillStyle='#0005';x.beginPath();x.arc(b.x+1.5,b.y+2.5,BR,0,7);x.fill();
 x.fillStyle='#fff';x.beginPath();x.arc(b.x,b.y,BR,0,7);x.fill();
 x.strokeStyle='#000';x.lineWidth=1;x.stroke();
 
-// 6) HUD-підказки на canvas
 x.textAlign='left';x.fillStyle='#ffffffcc';x.font='bold 13px sans-serif';
 x.fillText(MT[m.mt]+' · '+m.min+"'",10,18);
 x.textAlign='center';
 
-// 7) Оверлей (ГОЛ / моменти / пауза)
 if(m.fz>0&&m.msg){
   const ls=m.msg.split('\n'),h=22+ls.length*32,y0=H/2-h/2;
   x.fillStyle='#000c';x.fillRect(0,y0,W,h);
