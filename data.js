@@ -12,6 +12,7 @@ const LG=[
 {n:'Франція · Ліга 1',f:'🇫🇷',t:'ПСЖ:84,Марсель:72,Монако:72,Ліон:70,Лілль:70,Ренн:68,Ніцца:66,Ланс:64,Брест:60,Страсбур:58,Нант:58,Осер:54'}
 ].map(l=>({...l,t:l.t.split(',').map(s=>{const[a,b]=s.split(':');return{n:a,s:+b}})}));
 let CL=LG[0].t;
+/* коефіцієнт ліги: чим сильніша ліга, тим дорожчі голи/асисти/сейви в нагородах */
 const LG_COEF=[0.72,0.62,1,1,0.96,0.92];
 const starters=l=>LG[l].t.map((t,i)=>i).sort((a,b)=>LG[l].t[a].s-LG[l].t[b].s).slice(0,3);
 const ST=[['spd','Швидкість','⚡'],['sht','Удар','🎯'],['pas','Пас','🎩'],['dri','Дриблінг','🌀'],['sta','Витривалість','🫁'],['def','Захист','🛡']];
@@ -31,13 +32,13 @@ const _rc={};
 function roster(li,ci){
   const key=li+'_'+ci;
   if(_rc[key])return _rc[key];
-  const [F,L]=NAMES[li]||NAMES[0];
+  const [F,Ln]=NAMES[li]||NAMES[0];
   let s=(li*99991+ci*7919+1234567)>>>0;
-  const rnd=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+  const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
   const used=new Set(),out=[];
   for(let slot=0;slot<4;slot++){
     let name;
-    do{name=F[Math.floor(rnd()*F.length)]+' '+L[Math.floor(rnd()*L.length)]}while(used.has(name));
+    do{name=F[Math.floor(r()*F.length)]+' '+Ln[Math.floor(r()*Ln.length)]}while(used.has(name));
     used.add(name);out.push({name,role:ROLE[slot],slot});
   }
   _rc[key]=out;return out;
@@ -50,11 +51,28 @@ const EV=[
 {t:'🎤 Журналіст питає про твій прогрес після останніх матчів.',o:[['Скромно: «Команда — головне»',{m:3,r:1}],['Зухвало: «Я найкращий тут»',{r:4,m:-2}],['Ухилитись від відповіді',{m:1}]]},
 {t:'📣 Фанати чекають на автографи після тренування.',o:[['Затриматись для фото',{r:3,m:4}],['Швидко піти додому',{m:-2,tp:4}]]},
 {t:'📞 Агент: «Інший клуб питає про тебе».',o:[['Натякнути про це в пресі',{r:3,m:-4}],['Заявити про відданість клубу',{m:6}],['Мовчати й працювати',{tp:6}]]}];
+
+/* ---------- Магазин: на що тратити гроші ---------- */
+const SHOP=[
+{k:'gym',e:'🏋',n:'Домашній зал',d:'+15% XP за кожен матч (за рівень)',p:[300,700,1500]},
+{k:'diet',e:'🥗',n:'Дієтолог',d:'+1 до моралі після кожного матчу (за рівень)',p:[250,600,1200]},
+{k:'agent',e:'🧑‍💼',n:'Агент',d:'+8% до зарплати в нових контрактах (за рівень)',p:[400,900,1800]},
+{k:'pr',e:'📣',n:'PR-команда',d:'+1 репутації за матч з оцінкою 7+ (за рівень)',p:[350,800,1600]},
+{k:'home',e:'🏠',n:'Нерухомість',d:'Пасивний дохід: +6% зарплати за матч (за рівень)',p:[500,1200,2500]}];
+const BUY=[
+{k:'spa',e:'💆',n:'СПА-день',d:'+15 моралі',c:60},
+{k:'coach',e:'🎓',n:'Приватний тренер',d:'+30 XP',c:150},
+{k:'char',e:'❤️',n:'Благодійний фонд',d:'+3 репутації, +5 моралі',c:200},
+{k:'camp',e:'🏝',n:'Тренувальний збір',d:'+60 XP, +6 моралі',c:320},
+{k:'lux',e:'🏎',n:'Спорткар',d:'+10 моралі, +1 репутації',c:900}];
+const itLv=k=>(S&&S.items&&S.items[k])||0;
+
 const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
-const colN=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;return `hsl(${h} 65% 50%)`};const col=i=>colN(CL[i].n);
+const hueOf=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;return h};
+const colN=n=>`hsl(${hueOf(n)} 65% 50%)`;const col=i=>colN(CL[i].n);
 const ovr=()=>Math.round(Object.entries(WT[S.pos]).reduce((a,[k,w])=>a+S.st[k]*w,0));
-const wageFor=s=>Math.round(ovr()**2/90*(.6+s/80)*(1+S.rep/200));
+const wageFor=s=>Math.round(ovr()**2/90*(.6+s/80)*(1+S.rep/200)*(1+.08*itLv('agent')));
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const load=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}};
 const pois=l=>{let e=Math.exp(-l),k=0,p=1;do{k++;p*=Math.random()}while(p>e);return k-1};
