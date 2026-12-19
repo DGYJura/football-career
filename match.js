@@ -48,7 +48,7 @@ if(m.mi>=m.N){const p=m.min;m.min=90;bgGoals(90-p);return fin()}
 const prev=m.min;m.min=cl(Math.round((m.mi+.5)*90/m.N+rnd(-2,2)),prev+1,89);
 const bg=m.mi?bgGoals(m.min-prev):'';m.mt=pickT();m.mtm=0;m.skip=0;m.lost=0;lay();
 /* без фризу: гра йде одразу, плашка тільки інформує; суперник 1.6 с не відбирає м'яч */
-m.fz=0;m.ban=bg?2.6:1.6;m.rt=1.6;
+m.fz=0;m.ban=bg?2.6:1.6;m.rt=m.mt=='d'?1.0:1.6;
 m.msg=`${prev<45&&m.min>=45?'Перерва · ':''}${m.min}' ${MT[m.mt]}${bg}`;
 $('#sc').textContent=m.sc[0]+':'+m.sc[1];$('#tm').textContent=m.min+"'"}
 
@@ -73,7 +73,7 @@ if(t=='a'){
   const c=m.P.filter(p=>p.team==1&&p.role==(g?'F':'M'));o=c[ri(0,c.length-1)]
 }
 o.x=cl(o.x,W*.3,W*.7);
-o.y=H*(t=='a'?.57:(g?.63:.54));
+o.y=H*(t=='a'?.57:(g?.70:.54));
 o.face=t=='a'?-1.57:1.57;
 Object.assign(b,{o,vx:0,vy:0,pas:null,tgt:null,lk:null,lt:0,ap:0,at:0,last:o,x:o.x,y:o.y,safe:.8});
 camUpd(0,1)}
@@ -219,7 +219,7 @@ for(const t of[0,1]){
   /* на гравця тисне лише один суперник, а не юрба */
   m.ch[t]=m.P.filter(p=>p.team==t&&!p.u&&p.role!='G')
     .sort((a,c)=>Math.hypot(b.x-a.x,b.y-a.y)-Math.hypot(b.x-c.x,b.y-c.y))
-    .slice(0,b.o?(b.o.u?1:2):2);
+    .slice(0,b.o?(b.o.u||(m.mt=='d'&&b.o.team==1)?1:2):2);
 }
 
 for(const p of m.P){p.tcd-=dt;p.dash-=dt;p.dcd-=dt;p.u?ctl(p):ai(p)}
@@ -266,7 +266,9 @@ for(const p of m.P){
     if(b.o.role=='G'||b.safe>0)continue;
     if(!p.u&&m.rt>0)continue;
     const o=b.o;p.tcd=1.0;
-    const ch=cl(.2+(p.def-o.dri)/(o.u?420:260)+(p.dash>0?.2:0),.06,.5);
+    /* в обороні наші АІ-захисники відбирають рідше — щоб на воротаря справді йшли атаки */
+    const bias=(m.mt=='d'&&p.team==0&&!p.u)?.12:0;
+    const ch=cl(.2-bias+(p.def-o.dri)/(o.u?420:260)+(p.dash>0?.2:0),.05,.5);
     if(Math.random()<ch){
       if(p.u)m.st.tk++;if(o.u)m.st.lo++;o.tcd=.6;take(p)
     }
@@ -275,10 +277,10 @@ for(const p of m.P){
 
 /* кінець моменту: тайм-аут, пропуск, або суперник/ми довго тримаємо м'яч у «чужій» фазі */
 let end=m.mtm>25||m.skip;
-if(m.mtm>3){
+if(m.mtm>(m.mt=='d'?5:3)){
   const lost=b.o&&(m.mt=='a'?b.o.team==1:b.o.team==0);
   if(lost)m.lost+=dt;else if(b.o)m.lost=0;
-  if(m.lost>(b.o&&b.o.role=='G'?3.5:3))end=true;
+  if(m.lost>((b.o&&b.o.role=='G')?3.5:(m.mt=='d'?4.5:3)))end=true;
 }
 if(end){m.fz=.8;m.pend=1;m.ban=0;m.msg=m.mt=='a'?'Атаку завершено':'Небезпеку відбито';snd('w')}}
 
