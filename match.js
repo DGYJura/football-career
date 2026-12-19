@@ -1,23 +1,26 @@
 /* match.js — матч 7v7: лише ключові моменти твоєї позиції */
 const MT={a:'⚔ АТАКА',d:'🛡 ОБОРОНА'};let paused=false;
-function play(){const f=fix();paused=false;
+function play(){const f=fix();paused=false;act=null;
 app.innerHTML=`<div class=hud><b style="color:${col(S.club)}">${esc(CL[S.club].n.split(' ')[0])}</b><span id=sc>0:0</span><b style="color:${col(f.opp)}">${esc(CL[f.opp].n.split(' ')[0])}</b><span id=tm class=mut style="font-size:16px">0'</span><span><button class=sm onclick="pz()">⏸</button> <button class=sm onclick="skipM()">⏭</button></span></div>
 <div id=cw><canvas id=cv></canvas></div><div class=ctl><div id=jb><i id=jk></i></div><div class=kh>WASD / стрілки — рух · Пробіл або X — удар · Z — пас · P — пауза · мишка по полю: ЛКМ — удар, ПКМ — пас</div><div class=bt><button id=bp>↗<small>ПАС</small></button><button id=bs>⚽<small>УДАР</small></button></div></div>`;
 M=mk(f);fit();bind();nextMoment();let last=0;
 const loop=ts=>{if(!M)return;const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(!paused)upd(dt);draw();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
 function fit(){if(!M)return;const cw=$('#cw'),cv=$('#cv'),k=Math.min(cw.clientWidth/W,cw.clientHeight/H),d=window.devicePixelRatio||1;cv.style.width=W*k+'px';cv.style.height=H*k+'px';cv.width=W*k*d;cv.height=H*k*d;M.cv=cv;M.cx=cv.getContext('2d');M.k=k*d}
-const pz=()=>{paused=!paused},skipM=()=>{if(M&&M.fz<=0)M.skip=1};
+const pz=()=>{paused=!paused;act=null},skipM=()=>{if(M&&M.fz<=0)M.skip=1};
 
 /* ---------- 7v7 формація ---------- */
 const FORM=[['G',220,665],['D',130,560],['D',310,560],['M',100,440],['M',340,440],['F',160,330],['F',280,330]];
 const SHIRT=[1,4,5,8,10,9,11];
 
 function mk(f){
+/* якщо кольори клубів схожі — гості грають у білому */
+const hA=hueOf(CL[S.club].n),hB=hueOf(CL[f.opp].n);let dh=Math.abs(hA-hB);dh=Math.min(dh,360-dh);
+const cA=col(S.club),cB=dh<40?'#ffffff':col(f.opp);
 const team=(t,s)=>FORM.map((r,i)=>({
   team:t,role:r[0],bx:r[1],by:t?H-r[2]:r[2],
   hx:0,hy:0,x:0,y:0,vx:0,vy:0,face:t?1.57:-1.57,
   tcd:0,dash:0,dcd:0,u:0,spd:s,sht:s,pas:s,dri:s,sta:s,def:s,
-  n:SHIRT[i],col:t?col(f.opp):col(S.club)
+  n:SHIRT[i],col:r[0]=='G'?(t?'#8be04e':'#ffb020'):(t?cB:cA)
 }));
 const A=team(0,CL[S.club].s),B=team(1,CL[f.opp].s);
 const uIdx={G:0,D:1,M:3,F:5}[S.pos];
@@ -69,7 +72,7 @@ o.y=t=='a'?400:(g?440:375);
 o.face=t=='a'?-1.57:1.57;
 Object.assign(b,{o,vx:0,vy:0,pas:null,tgt:null,lk:null,lt:0,ap:0,at:0,last:o,x:o.x,y:o.y})}
 
-function fin(){cancelAnimationFrame(raf);const m=M;M=null;snd('w');after(m.f,m.sc[0],m.sc[1],m.st,0)}
+function fin(){cancelAnimationFrame(raf);const m=M;M=null;act=null;snd('w');after(m.f,m.sc[0],m.sc[1],m.st,0)}
 
 function mv(p,dx,dy,k){let s=78+p.spd*.62;
 if(p.u)s*=(.9+S.morale/500)*(1-M.min/90*(1-p.sta/100)*.4);else s*=.93;
@@ -171,7 +174,7 @@ m.msg=t==0?'ГОЛ! ⚽':'Гол пропущено';m.fz=2.2;m.pend=1;
 snd('g');vib(t==0?[80,40,80]:[200])}
 
 function upd(dt){const m=M,b=m.ball;m.dt=dt;
-if(m.fz>0){m.fz-=dt;if(m.fz<=0&&m.pend){m.pend=0;nextMoment()}return}
+if(m.fz>0){act=null;m.fz-=dt;if(m.fz<=0&&m.pend){m.pend=0;nextMoment()}return}
 if(m.rt>0)m.rt-=dt;
 m.mtm+=dt;b.lt-=dt;b.at-=dt;
 
@@ -202,11 +205,13 @@ if(b.o){const o=b.o;b.x=o.x+Math.cos(o.face)*(R+3);b.y=o.y+Math.sin(o.face)*(R+3
 else{b.x+=b.vx*dt;b.y+=b.vy*dt;const f=Math.pow(.35,dt);b.vx*=f;b.vy*=f}
 
 if(b.y<0||b.y>H){
-  if(b.x>GL&&b.x<GR)return goal(b.y<0?0:1);
-  if(!b.o){b.y=b.y<0?BR:H-BR;b.vy*=-.8}
+  if(b.o&&b.o.role=='G')b.y=cl(b.y,BR,H-BR);       /* воротар не заносить м'яч у свої ворота */
+  else if(b.x>GL&&b.x<GR)return goal(b.y<0?0:1);
+  else if(b.o)b.y=cl(b.y,BR,H-BR);                  /* м'яч у ногах не вилітає за поле */
+  else{b.y=b.y<0?BR:H-BR;b.vy*=-.8}
 }
 if(!b.o){if(b.x<BR){b.x=BR;b.vx*=-.8}if(b.x>W-BR){b.x=W-BR;b.vx*=-.8}}
-else b.x=cl(b.x,2,W-2);
+else b.x=cl(b.x,BR,W-BR);
 
 for(const p of m.P){
   if(b.o===p)continue;
@@ -214,11 +219,12 @@ for(const p of m.P){
   if(!b.o){
     if(b.lk===p&&b.lt>0)continue;
     const sp=Math.hypot(b.vx,b.vy);
-    if(p.role=='G'&&sp>260){
+    const own=b.last&&b.last.team==p.team;
+    if(p.role=='G'&&sp>260&&!own){
       if(p.u)m.st.sv++;
       if(Math.random()<.35+p.def/220)take(p);
       else{b.vx*=-.5;b.vy*=-.5;b.vx+=rnd(-90,90);b.lk=p;b.lt=.4}
-    }else if(sp<400)take(p);
+    }else if(sp<400||(p.role=='G'&&own))take(p);
   }else if(b.o.team!=p.team&&p.tcd<=0){
     if(b.o.role=='G')continue;
     if(!p.u&&m.rt>0)continue;
@@ -239,18 +245,8 @@ if(end){m.fz=.9;m.pend=1;m.msg='';snd('w')}}
 /* ---------- Рендер поля ---------- */
 function draw(){const m=M,x=m.cx,b=m.ball;x.setTransform(m.k,0,0,m.k,0,0);
 
-x.fillStyle='#186b3e';x.fillRect(0,0,W,H);
-const stripes=10,sw=W/stripes,slant=H*0.55;
-const i0=-Math.ceil(slant/sw)-1;
-for(let i=i0;i<stripes+1;i++){
-  x.fillStyle=i%2?'#1d7a46':'#176a3c';
-  x.beginPath();
-  x.moveTo(i*sw,0);
-  x.lineTo((i+1)*sw,0);
-  x.lineTo((i+1)*sw+slant,H);
-  x.lineTo(i*sw+slant,H);
-  x.closePath();x.fill();
-}
+const bands=14,bh=H/bands;
+for(let i=0;i<bands;i++){x.fillStyle=i%2?'#1d7a46':'#176a3c';x.fillRect(0,i*bh,W,bh+1)}
 
 const gv=x.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.78);
 gv.addColorStop(0,'transparent');gv.addColorStop(1,'rgba(0,0,0,.35)');
@@ -272,7 +268,7 @@ for(const [cx,cy,sa,ea] of [[6,6,0,Math.PI/2],[W-6,6,Math.PI/2,Math.PI],[6,H-6,-
 }
 
 x.fillStyle='#0a1020';x.fillRect(GL,0,GR-GL,8);
-x.fillStyle='#0a1020';x.fillRect(GL,H-8,GR-GL,8);
+x.fillRect(GL,H-8,GR-GL,8);
 x.strokeStyle='#ffffff44';x.lineWidth=1;
 for(let gx=GL+8;gx<GR;gx+=9){
   x.beginPath();x.moveTo(gx,1);x.lineTo(gx,7);x.stroke();
