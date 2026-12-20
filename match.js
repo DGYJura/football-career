@@ -4,7 +4,8 @@ const SX=1.25; /* масштаб дистанцій під більше поле
 function play(){const f=fix();paused=false;act=null;
 app.innerHTML=`<div class=hud><b style="color:${colN(tmMe(f).n)}">${esc(tmMe(f).n.split(' ')[0])}</b><span id=sc>0:0</span><b style="color:${colN(tmOp(f).n)}">${esc(tmOp(f).n.split(' ')[0])}</b><span id=tm class=mut style="font-size:16px">0'</span><span><button class=sm onclick="pz()">⏸</button> <button class=sm onclick="skipM()">⏭</button></span></div>
 <div id=cw><canvas id=cv></canvas></div><div class=ctl><div id=jb><i id=jk></i></div><div class=kh>WASD / стрілки — рух · Пробіл або X — удар · Z — пас · P — пауза · мишка по полю: ЛКМ — удар, ПКМ — пас</div><div class=bt><button id=bp>↗<small>ПАС</small></button><button id=bs>⚽<small>УДАР</small></button></div></div>`;
-M=mk(f);fit();bind();nextMoment();let last=0;
+M=mk(f);if(f.lu=='b'){M.t0=62;M.min=62;M.N=Math.max(2,Math.round(CFG.len/3));bgGoals(62)}
+fit();bind();nextMoment();let last=0;
 const loop=ts=>{if(!M)return;const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(!paused)upd(dt);draw();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
 function fit(){if(!M)return;const cw=$('#cw'),cv=$('#cv'),k=Math.min(cw.clientWidth/W,cw.clientHeight/VH),d=window.devicePixelRatio||1;
 cv.style.width=W*k+'px';cv.style.height=VH*k+'px';cv.width=W*k*d;cv.height=VH*k*d;M.cv=cv;M.cx=cv.getContext('2d');M.k=k*d;
@@ -32,7 +33,7 @@ const u=A[uIdx];
 u.u=1;Object.assign(u,S.st);u.n=7;u.col=KITS[S.kit];u.skin=SK[S.skin];
 return{f,P:[...A,...B],
   ball:{x:W/2,y:H/2,vx:0,vy:0,o:null,lk:null,lt:0,pas:null,tgt:null,ap:0,at:0,last:null,safe:0},
-  sc:[0,0],mi:-1,N:CFG.len,min:0,mt:'a',mtm:0,fz:0,ban:0,pend:0,skip:0,rt:0,lost:0,cam:0,msg:'',
+  sc:[0,0],mi:-1,N:CFG.len,min:0,t0:0,mt:'a',mtm:0,fz:0,ban:0,pend:0,skip:0,rt:0,lost:0,cam:0,msg:'',
   ch:[[],[]],dt:0,u,
   st:{g:0,a:0,po:0,pa:0,tk:0,lo:0,sv:0,sh:0}}
 }
@@ -45,11 +46,11 @@ for(const t of[0,1]){const r=t?op/my:my/op;
 
 function nextMoment(){const m=M;m.mi++;
 if(m.mi>=m.N){const p=m.min;m.min=90;bgGoals(90-p);return fin()}
-const prev=m.min;m.min=cl(Math.round((m.mi+.5)*90/m.N+rnd(-2,2)),prev+1,89);
+const prev=m.min,t0=m.t0||0;m.min=cl(Math.round(t0+(m.mi+.5)*(90-t0)/m.N+rnd(-2,2)),prev+1,89);
 const bg=m.mi?bgGoals(m.min-prev):'';m.mt=pickT();m.mtm=0;m.skip=0;m.lost=0;lay();
 /* без фризу: гра йде одразу, плашка тільки інформує; суперник 1.6 с не відбирає м'яч */
 m.fz=0;m.ban=bg?2.6:1.6;m.rt=m.mt=='d'?1.0:1.6;
-m.msg=`${prev<45&&m.min>=45?'Перерва · ':''}${m.min}' ${MT[m.mt]}${bg}`;
+m.msg=`${m.mi==0&&t0?'🔄 Ти на полі · ':''}${prev<45&&m.min>=45?'Перерва · ':''}${m.min}' ${MT[m.mt]}${bg}`;
 $('#sc').textContent=m.sc[0]+':'+m.sc[1];$('#tm').textContent=m.min+"'"}
 
 function lay(){const m=M,t=m.mt,b=m.ball,g=S.pos=='G';
@@ -96,7 +97,7 @@ const a=Math.min(1,M.dt*12);p.vx+=(dx*k*s-p.vx)*a;p.vy+=(dy*k*s-p.vy)*a}
 function kick(p,ang,pw,pass,tg){const b=M.ball;b.o=null;
 b.vx=Math.cos(ang)*pw;b.vy=Math.sin(ang)*pw;
 b.x=p.x+Math.cos(ang)*(R+BR+1);b.y=p.y+Math.sin(ang)*(R+BR+1);
-b.lk=p;b.lt=.3;b.last=p;b.pas=pass?p:null;b.tgt=tg||null;b.safe=0;if(p.u)snd('k')}
+b.lk=p;b.lt=.3;b.last=p;b.pas=pass?p:null;b.tgt=tg||null;b.safe=0;b.sh=pass?0:1;if(p.u)snd('k')}
 
 function passTo(p,q,err){const dx=q.x+q.vx*.3-p.x,dy=q.y+q.vy*.3-p.y,d=Math.hypot(dx,dy);
 kick(p,Math.atan2(dy,dx)+rnd(-1,1)*err,cl(d*1.25+80,150,560),1,q)}
@@ -112,7 +113,7 @@ for(const q of M.P){if(q.team!=p.team||q===p)continue;
   if(s>bs){bs=s;best=q}
 }return best}
 
-const shoot=(p,ang,err)=>kick(p,ang+rnd(-1,1)*err,330+p.sht*2.8,0);
+const shoot=(p,ang,err)=>kick(p,ang+rnd(-1,1)*err,420+p.sht*3,0);
 
 function take(p){const m=M,b=m.ball;
 if(b.pas){if(p.team==b.pas.team&&p!==b.pas){if(b.pas.u)m.st.po++;b.ap=b.pas.u?1:0;b.at=3}
@@ -120,7 +121,7 @@ if(b.pas){if(p.team==b.pas.team&&p!==b.pas){if(b.pas.u)m.st.po++;b.ap=b.pas.u?1:
 if(p.u)b.ap=0;
 /* захист після ловлі воротарем / отримання пасу — мяч не можна відібрати кілька секунд */
 b.safe=p.role=='G'?2.2:(p.team==0&&b.pas&&p.team==b.pas.team?.7:0);
-b.pas=b.tgt=null;b.o=p;b.last=p;b.vx=b.vy=0;p.ht=0}
+b.pas=b.tgt=null;b.sh=0;b.o=p;b.last=p;b.vx=b.vy=0;p.ht=0}
 
 /* пас гравця: за напрямком джойстика, а якщо напрямку нема — найкращому вільному партнеру */
 function userPass(p,aim){const m=M;let q=null,bs=-1e9;
@@ -162,7 +163,9 @@ if(b.o===p){p.ht=(p.ht||0)+dt;
   const gd=Math.hypot(cx-p.x,gy-p.y);
   const blk=opps.find(o=>o.role!='G'&&Math.hypot(o.x-p.x,o.y-p.y)<38&&(o.y-p.y)*dir>0);
   if(m.rt<=0&&gd<220*SX&&p.ht>.2&&(!blk||gd<130*SX)&&Math.random()<dt*6){
-    const ax=cx+rnd(-40,40);
+    const gk=opps.find(o=>o.role=='G');
+    /* б'ють у кути, подалі від воротаря (а не в центр) */
+    const ax=gk&&Math.random()<(p.team?.5:.8)?cx+(gk.x<cx?1:-1)*rnd(24,42):cx+rnd(-40,40);
     return shoot(p,Math.atan2(gy-p.y,ax-p.x),(100-p.sht)/100*.30);
   }
   if(m.rt<=0&&p.ht>.4&&(blk&&Math.random()<dt*5||Math.random()<dt*.5)){
@@ -238,7 +241,7 @@ for(let i=0;i<np;i++)for(let j=i+1;j<np;j++){
 }
 
 if(b.o){const o=b.o;b.x=o.x+Math.cos(o.face)*(R+3);b.y=o.y+Math.sin(o.face)*(R+3);b.vx=o.vx;b.vy=o.vy}
-else{b.x+=b.vx*dt;b.y+=b.vy*dt;const f=Math.pow(.35,dt);b.vx*=f;b.vy*=f}
+else{b.x+=b.vx*dt;b.y+=b.vy*dt;const f=Math.pow(b.sh?.6:.35,dt);b.vx*=f;b.vy*=f}
 
 /* гол тільки від удару: з м'ячем у ногах за лінію ворота не зайти */
 if(b.y<0||b.y>H){
@@ -257,11 +260,17 @@ for(const p of m.P){
     if(b.lk===p&&b.lt>0)continue;
     const sp=Math.hypot(b.vx,b.vy);
     const own=b.last&&b.last.team==p.team;
-    if(p.role=='G'&&sp>260&&!own){
+    /* удар не перехоплюють свої ж гравці на лінії вогню (пас — можна) */
+    if(own&&!b.pas&&p.role!='G'&&sp>120&&p!==b.tgt)continue;
+    if(p.role=='G'&&sp>150&&!own){
       if(p.u)m.st.sv++;
-      if(Math.random()<.35+p.def/220)take(p);
-      else{b.vx*=-.5;b.vy*=-.5;b.vx+=rnd(-90,90);b.lk=p;b.lt=.4}
-    }else if(sp<400||(p.role=='G'&&own))take(p);
+      const sv=p.u?.35+p.def/220:.22+p.def/300,rl=Math.random();
+      if(rl<sv)take(p);                                  /* впіймав */
+      else if(p.u||rl<sv+.32){b.vx*=-.5;b.vy*=-.5;b.vx+=rnd(-90,90);b.lk=p;b.lt=.4}  /* відбив */
+      else{b.lk=p;b.lt=.5}                               /* воротар ШІ програв дуель — м'яч летить у ворота */
+    }else if(sp<250||(p.role=='G'&&own))take(p);
+    else if(p.role!='G'&&!own&&p.tcd<=0){ /* швидкий удар: захисник лише іноді блокує */
+      p.tcd=.5;if(Math.random()<.2){const an=Math.atan2(b.vy,b.vx)+rnd(-1,1);b.vx=Math.cos(an)*sp*.45;b.vy=Math.sin(an)*sp*.45;b.lk=p;b.lt=.2;b.sh=0;b.last=p}}
   }else if(b.o.team!=p.team&&p.tcd<=0){
     if(b.o.role=='G'||b.safe>0)continue;
     if(!p.u&&m.rt>0)continue;
