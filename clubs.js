@@ -1,6 +1,6 @@
 /* clubs.js — реальні склади ліг (стільки клубів, скільки є в лізі), еволюція сили клубів і збірних, унікальні імена гравців.
    Підключається ПІСЛЯ data.js: підміняє LG[i].t, roster() та squad(). */
-const VER2='2.0.0';
+const VER2='2.1.0';
 const RAW=[
 'Шахтар Донецьк:66,Динамо Київ:65,Полісся Житомир:57,Дніпро-1:52,Зоря Луганськ:51,Олександрія:50,Кривбас:50,Карпати Львів:49,Рух Львів:46,Верес Рівне:45,Минай:44,Металіст 1925:43,Колос Ковалівка:46,ЛНЗ Черкаси:44,Оболонь:42,Чорноморець Одеса:40',
 'Карабах:60,Нефтчі:54,Сабах:48,Зіря Баку:46,Кяпаз Гянджа:46,Туран Товуз:44,Габала:43,Сумгаїт:42,Араз-Нахчиван:41,Себаїль:40',
@@ -48,12 +48,20 @@ const NMP=NMD.map(([f,st,sf])=>{const F=f.split(' '),Ln=[...new Set(st.split(' '
 /* k → унікальна пара (ім'я, прізвище): відображення ін'єктивне для k < |імена|×|прізвища| */
 function nameAt(li,k){const P=NMP[li],nS=P.Ln.length,nF=P.F.length;k%=nS*nF;const r=k%nS,q=Math.floor(k/nS);return P.F[(q*P.C+r)%nF]+' '+P.Ln[(P.A*r)%nS]}
 const hr=(a,b,c,d)=>{let s=(Math.imul(a+1,73856093)^Math.imul(b+7,19349663)^Math.imul(c+3,83492791)^Math.imul(d+5,2654435761))>>>0;s=Math.imul(s^s>>>15,2246822507)>>>0;s=Math.imul(s^s>>>13,3266489909)>>>0;return((s^s>>>16)>>>0)/4294967296};
-/* кожен гравець змінюється раз на ~6 сезонів, зі зсувом — у складі завжди хтось новий */
-function plr(li,ci,j){const se=S?S.season:1,gen=Math.floor((se-1+(j*3+ci)%6)/6);return{name:nameAt(li,gen*LG[li].t.length*16+ci*16+j),gen}}
+/* кар'єра гравця в слоті: 1-й гравець у 1-му сезоні має 18-35 р., потім приходять дебютанти 17-20 р.; завершують у 34-40; ~7% — таланти */
+const _pc={};
+function plr(li,ci,j){const se=S?S.season:1,key=li+'_'+ci+'_'+j+'_'+se;if(_pc[key])return _pc[key];
+  let g=0,st=1,age=18+Math.floor(hr(li,ci,j,900)*18),ret=34+Math.floor(hr(li,ci,j,901)*7);
+  if(ret<age)ret=age+Math.floor(hr(li,ci,j,902)*3);
+  let end=st+(ret-age);
+  while(se>end){g++;st=end+1;age=17+Math.floor(hr(li,ci,j,910+g)*4);ret=34+Math.floor(hr(li,ci,j,960+g)*7);end=st+(ret-age)}
+  return _pc[key]={name:nameAt(li,g*LG[li].t.length*16+ci*16+j),gen:g,age:age+se-st,tal:hr(li,ci,j,2000+g)<.07}}
 const _R=['F','F','M','G','G','D','D','D','D','D','M','M','M','M','F','F'];
 function roster(li,ci){const key=li+'_'+ci+'_'+(S?S.season:1);if(_rc[key])return _rc[key];return _rc[key]=[0,1,2,3].map(j=>({name:plr(li,ci,j).name,role:_R[j],slot:j}))}
 function squad(li,ci){const se=S?S.season:1,s=LG[li].t[ci].s,key=li+'_'+ci+'_'+se+'_'+s;if(_sq[key])return _sq[key];
-  const out=_R.map((role,j)=>{const p=plr(li,ci,j),h=hr(li,ci,j,p.gen);return{name:p.name,role,o:Math.round(j<4?s-1+7*h:s+({G:-8,D:-3,M:-4,F:-5})[role]+9*h-4),slot:j<4?j:undefined}});
+  const out=_R.map((role,j)=>{const p=plr(li,ci,j),h=hr(li,ci,j,p.gen),a=p.age,
+    adj=(a<22?-(22-a)*(p.tal?.8:1.6):a>30?-(a-30)*1.2:0)+(p.tal?6:0);
+    return{name:p.name,role,age:a,tal:p.tal,o:Math.round((j<4?s-1+7*h:s+({G:-8,D:-3,M:-4,F:-5})[role]+9*h-4)+adj),slot:j<4?j:undefined}});
   const kb={};out.slice(0,4).forEach(p=>kb[p.role]=Math.max(kb[p.role]||0,p.o));
   out.forEach((p,j)=>{if(j>=4&&kb[p.role]!=null)p.o=Math.min(p.o,kb[p.role]-1)});
   return _sq[key]=out}
