@@ -11,34 +11,54 @@ function migrate(){
   if(S.step==null)S.step=0;
   if(!S.offers)S.offers=[];
   if(!S.lst||!S.tblAll||!S.schAll)initStats();
+  if(S.nat===undefined)S.nat=null;
   if(!S.goals)mkGoals();
 }
-function menu(){S=load();if(S){migrate();CL=LG[S.lg].t;mkSeq()}lastTab=null;app.innerHTML=`<div class=scr style="display:flex;flex-direction:column;justify-content:center"><div style="font-size:64px">⚽</div><h1>Кар'єра<br>гравця</h1><p class=mut>Один футболіст. Від слабкого клубу до зірки ліги.</p>${S?`<button class="btn g" onclick="tab='o';hub()">Продовжити · ${esc(S.name)} (${ovr()})</button>`:''}<button class="btn b" onclick="newC()">Нова кар'єра</button><button class=btn onclick="cfgS()">⚙ Налаштування</button></div>`}
-function newC(){if(load()&&!confirm('Поточне збереження буде видалено. Почати нову кар\'єру?'))return;c={name:'',pos:'F',kit:0,skin:0,lg:0,club:starters(0)[0]};cr()}
+const ovrOf=s=>{const t=S;S=s;const o=ovr();S=t;return o};
+function menu(){if(S)save();S=null;lastTab=null;
+const cards=[0,1,2].map(i=>{const s=loadSlot(i);
+  if(!s)return `<div class=card><div class=mut>Слот ${i+1}</div><div style="margin:6px 0 10px">Порожньо</div><button class="btn b" style="margin:0" onclick="newC(${i})">Нова кар'єра</button></div>`;
+  const cb=LG[s.lg].t[s.club],nt=s.nat?NT[s.nat.c]:null;
+  return `<div class=card><div class="row sp"><span class=mut>Слот ${i+1}</span><button class=sm onclick="delSlot(${i})">🗑</button></div><div style="margin:4px 0"><b>${esc(s.name)}</b> · ${POS[s.pos]} · ${s.age} р. · <span style="color:var(--g)">${ovrOf(s)}</span></div><div class=mut style="margin-bottom:10px">${LG[s.lg].f} ${esc(cb.n)} · сезон ${s.season}${nt?` · ${nt.f} ${esc(nt.n)}`:''}</div><button class="btn g" style="margin:0" onclick="openSlot(${i})">Продовжити</button></div>`}).join('');
+app.innerHTML=`<div class=scr><div style="font-size:48px;margin-top:8px">⚽</div><h1>Кар'єра гравця</h1><p class=mut>Три незалежні кар'єри. Від слабкого клубу до зірки ліги та збірної.</p>${cards}<button class=btn onclick="cfgS()">⚙ Налаштування</button></div>`}
+function openSlot(i){setSlot(i);S=load();if(!S)return menu();migrate();CL=LG[S.lg].t;mkSeq();lgView=-1;tab='o';hub()}
+function delSlot(i){const s=loadSlot(i);if(!confirm(`Видалити кар'єру «${s?s.name:''}» назавжди?`))return;try{localStorage.removeItem(KEYS[i])}catch(e){}if(i==SLOT)S=null;menu()}
+function newC(i){setSlot(i);c={name:'',pos:'F',kit:0,skin:0,lg:0,club:starters(0)[0],nat:NT.findIndex(n=>n.id=='UA')};cr()}
 function cr(){const old=document.querySelector('.scr'),sc=old?old.scrollTop:0;
 app.innerHTML=`<div class=scr><h2>Створи гравця</h2><input placeholder="Ім'я гравця" maxlength=14 value="${esc(c.name)}" oninput="c.name=this.value">
 <h3>Позиція</h3><div class=grid2>${Object.entries(POS).map(([k,v])=>`<button class="chip ${c.pos==k?'on':''}" onclick="c.pos='${k}';cr()">${PI[k]} ${v}</button>`).join('')}</div>
 <h3>Колір форми</h3><div class=row>${KITS.map((k,i)=>`<i class="sw ${c.kit==i?'on':''}" style="background:${k}" onclick="c.kit=${i};cr()"></i>`).join('')}</div>
 <h3>Колір шкіри</h3><div class=row>${SK.map((k,i)=>`<i class="sw ${c.skin==i?'on':''}" style="background:${k}" onclick="c.skin=${i};cr()"></i>`).join('')}</div>
 <h3>Ліга</h3><div class=grid2>${LG.map((l,i)=>`<button class="chip ${c.lg==i?'on':''}" onclick="c.lg=${i};c.club=starters(${i})[0];cr()">${l.f} ${l.n}</button>`).join('')}</div><h3>Стартовий клуб</h3>${starters(c.lg).map(i=>`<button class="chip wide ${c.club==i?'on':''}" onclick="c.club=${i};cr()"><b style="color:${colN(LG[c.lg].t[i].n)}">●</b> ${LG[c.lg].t[i].n} <span class=mut>· сила ${LG[c.lg].t[i].s}</span></button>`).join('')}
+<h3>Збірна</h3><select onchange="c.nat=+this.value"><option value=-1 ${c.nat<0?'selected':''}>Без збірної</option>${NT.map((n,i)=>`<option value=${i} ${c.nat==i?'selected':''}>${n.f} ${n.n} · сила ${n.s}</option>`).join('')}</select><p class=mut>Тебе можуть викликати в збірну, якщо рейтинг достатній: у сильних збірних конкуренція вища.</p>
 <button class="btn g" style="margin-top:12px" onclick="start()">Почати кар'єру</button><button class=btn onclick="menu()">Назад</button></div>`;
 const n=document.querySelector('.scr');if(n)n.scrollTop=sc}
 function start(){const b={spd:40,sht:40,pas:40,dri:40,sta:42,def:40},a={F:{sht:12,spd:8,dri:6},M:{pas:12,dri:6,sta:8},D:{def:14,sta:6,spd:3},G:{def:18,pas:4}}[c.pos];for(const k in a)b[k]+=a[k];
-S={name:c.name.trim()||'Гравець',pos:c.pos,kit:c.kit,skin:c.skin,st:b,tp:10,age:17,season:1,lg:c.lg,club:c.club,wage:0,yrs:2,money:0,morale:60,rep:5,tot:{a:0,g:0,s:0,r:0,t:0,b:0,h:0,sv:0},hist:[],awards:[],ev:-1,phase:'play',items:{gym:0,diet:0,agent:0,pr:0,home:0}};
+S={name:c.name.trim()||'Гравець',pos:c.pos,kit:c.kit,skin:c.skin,st:b,tp:10,age:17,season:1,lg:c.lg,club:c.club,wage:0,yrs:2,money:0,morale:60,rep:5,tot:{a:0,g:0,s:0,r:0,t:0,b:0,h:0,sv:0},hist:[],awards:[],ev:-1,phase:'play',items:{gym:0,diet:0,agent:0,pr:0,home:0},nat:c.nat>=0?{c:c.nat,from:1,caps:0,g:0,a:0,dec:{},opp:{},news:'',called:0}:null};
 CL=LG[S.lg].t;S.wage=wageFor(CL[S.club].s);lgView=-1;newSeason();save();tab='o';hub()}
 
 /* ---------- CAREER ---------- */
 function roundsN(n){let a=[...Array(n).keys()].sort(()=>Math.random()-.5),R=[];for(let r=0;r<n-1;r++){R.push([...Array(n/2).keys()].map(i=>[a[i],a[n-1-i]]));a=[a[0],a[n-1],...a.slice(1,n-1)]}return R}
-function mkSeq(){SEQ=[];for(let i=0;i<CL.length-1;i++){SEQ.push(i);if(i==2)SEQ.push('c0');if(i==5)SEQ.push('c1')}SEQ.push('c2')}
+function mkSeq(){SEQ=[];const nt=S&&S.nat&&S.season>=S.nat.from;for(let i=0;i<CL.length-1;i++){SEQ.push(i);if(i==2)SEQ.push('c0');if(nt&&i==3)SEQ.push('n0');if(i==5)SEQ.push('c1');if(nt&&i==7)SEQ.push('n1');if(nt&&i==9)SEQ.push('n2')}SEQ.push('c2')}
 function initStats(){
   S.lst=LG.map(l=>l.t.map(()=>[[0,0,0],[0,0,0],[0,0,0],[0,0,0]]));
   S.tblAll=LG.map(l=>l.t.map(()=>({p:0,w:0,d:0,l:0,gf:0,ga:0,pt:0})));
   S.schAll=LG.map(l=>roundsN(l.t.length));
 }
-function newSeason(){CL=LG[S.lg].t;mkSeq();initStats();S.cup={alive:true,t:0,o:null};S.step=0;S.ss={a:0,g:0,s:0,r:0,sv:0};S.phase='play';S.lastAwards=null;S.offers=[];mkGoals()}
+function newSeason(){CL=LG[S.lg].t;mkSeq();initStats();S.cup={alive:true,t:0,o:null};S.step=0;S.ss={a:0,g:0,s:0,r:0,sv:0};S.phase='play';S.lastAwards=null;S.offers=[];if(S.nat){S.nat.dec={};S.nat.opp={};S.nat.news=''}mkGoals()}
 const TBL=()=>S.tblAll[S.lg],SCH=()=>S.schAll[S.lg];
-function nxt(){while(S.step<SEQ.length){const s=SEQ[S.step];if(typeof s=='string'&&!S.cup.alive){S.step++;continue}return s}return null}
+function callScore(){const rr=S.ss.a?S.ss.r/S.ss.a:6.5;return ovr()+Math.min(S.rep,80)/8+(rr-6.5)*4}
+function callChance(){if(!S.nat)return 0;const need=NT[S.nat.c].s*.85-4;return cl(.5+(callScore()-need)/14,.03,.97)}
+function natCall(k){const N=S.nat;if(!N)return false;
+  if(N.dec[k]==null){const ok=Math.random()<callChance();N.dec[k]=ok;
+    N.news=ok?`📨 Тебе викликали в збірну (${NT[N.c].n})!`:'📭 Тренер збірної цього разу не викликав тебе.';
+    if(ok){S.rep+=1;N.called=(N.called||0)+1}save()}
+  return N.dec[k]}
+function nxt(){while(S.step<SEQ.length){const s=SEQ[S.step];
+  if(typeof s=='string'){if(s[0]=='c'&&!S.cup.alive){S.step++;continue}if(s[0]=='n'&&!natCall(+s[1])){S.step++;continue}}
+  return s}return null}
 function fix(){const s=nxt();if(s===null)return null;
+if(typeof s=='string'&&s[0]=='n'){const k=+s[1],N=S.nat;let o=N.opp[k];if(o==null){const me=NT[N.c].s,pool=NT.map((t,i)=>i).filter(i=>i!=N.c&&Math.abs(NT[i].s-me)<=12);o=pool[ri(0,pool.length-1)];N.opp[k]=o}return{t:'n',r:k,opp:o,name:'Збірна · '+NATN[k]}}
 if(typeof s=='string'){const r=+s[1];if(S.cup.o==null){let o;do{o=ri(0,CL.length-1)}while(o==S.club);S.cup.o=o}return{t:'c',r,opp:S.cup.o,name:['Чвертьфінал','Півфінал','Фінал'][r]+' Кубка'}}
 const p=SCH()[s].find(q=>q.includes(S.club));return{t:'l',r:s,opp:p[0]==S.club?p[1]:p[0],home:p[0]==S.club,name:'Ліга · тур '+(s+1)}}
 function applyR(li,a,b,x,y){const A=S.tblAll[li][a],B=S.tblAll[li][b];A.p++;B.p++;A.gf+=x;A.ga+=y;B.gf+=y;B.ga+=x;if(x>y){A.w++;B.l++;A.pt+=3}else if(x<y){B.w++;A.l++;B.pt+=3}else{A.d++;B.d++;A.pt++;B.pt++}}
@@ -89,15 +109,16 @@ const w=gf>ga,d=gf==ga;let note='',adv=w;
 const r=sim?+cl(5.6+rnd(-.8,1.4)+st.g+st.a*.7,3,9.5).toFixed(1):rate(st,gf,ga);
 if(f.t=='c'){if(d){if(pen===undefined&&!sim)return pens(f,gf,ga,st,sim);adv=pen!==undefined?pen:Math.random()<.5;note=adv?'Перемога в серії пенальті!':'Поразка в серії пенальті.'}
 if(adv){S.cup.t++;if(S.cup.t>=3){S.cup.alive=false;S.tot.t++;note+=' 🏆 Ти виграв Кубок!'}}else S.cup.alive=false;S.cup.o=null}
+else if(f.t=='n')natRes(gf,ga,st,r);
 else leagueRound(f.r,gf,ga,st);
 const xp=Math.round(Math.max(3,r*1.6+st.g*2+st.a*1.5+(w?2:0))*(sim?.6:1)*(1+.15*itLv('gym')));
 const dm=(w?4:d?0:-4)+(r>=8?3:r<5?-3:0)+itLv('diet');
-const inc=S.wage+Math.round(S.wage*.06*itLv('home'));
-S.tp+=xp;S.morale=cl(S.morale+dm,0,100);S.money+=inc;S.rep+=(r>=8?2:r>=7?1:0)+(r>=7?itLv('pr'):0);
-for(const o of [S.tot,S.ss]){o.a++;o.g+=st.g;o.s+=st.a;o.r+=r;o.sv=(o.sv||0)+(st.sv||0);if(ga==0)o.cs=(o.cs||0)+1}
+const inc=f.t=='n'?Math.round(S.wage*.8):S.wage+Math.round(S.wage*.06*itLv('home'));
+S.tp+=xp;S.morale=cl(S.morale+dm,0,100);S.money+=inc;S.rep+=(r>=8?2:r>=7?1:0)+(r>=7?itLv('pr'):0)+(f.t=='n'&&w?1:0);S.evMsg='';
+for(const o of (f.t=='n'?[]:[S.tot,S.ss])){o.a++;o.g+=st.g;o.s+=st.a;o.r+=r;o.sv=(o.sv||0)+(st.sv||0);if(ga==0)o.cs=(o.cs||0)+1}
 S.tot.b=Math.max(S.tot.b||0,r);if(st.g>=3)S.tot.h=(S.tot.h||0)+1;S.step++;S.ev=-1;
-L={title:f.name,opp:f.opp,gf,ga,r,xp,dm,inc,st,note,sim,res:w?'Перемога':d?'Нічия':'Поразка'};
-if(nxt()===null)closeSeason();else if(Math.random()<.4)S.ev=ri(0,EV.length-1);
+L={title:f.name,opp:f.opp,gf,ga,r,xp,dm,inc,st,note,sim,mn:tmMe(f).n,on:tmOp(f).n,res:w?'Перемога':d?'Нічия':'Поразка'};
+if(nxt()===null)closeSeason();else if(Math.random()<.4)S.ev=evPick();
 save();post()}
 
 function calcAwards(){
@@ -136,7 +157,11 @@ S.lp=pos;S.phase='window'}
 function sign(i){const o=S.offers[i];S.lg=o.l;CL=LG[o.l].t;S.club=o.c;S.wage=o.w;S.yrs=o.y;S.morale=cl(S.morale+5,0,100);lgView=-1;nextS()}
 function stay(){if(S.yrs<=0){S.yrs=3}S.wage=Math.max(S.wage,wageFor(CL[S.club].s));nextS()}
 function nextS(){S.season++;newSeason();save();tab='o';hub()}
-function pick(i){const e=EV[S.ev].o[i][1];S.morale=cl(S.morale+(e.m||0),0,100);S.rep+=e.r||0;S.tp+=e.tp||0;S.money+=e.$||0;S.ev=-1;save();hub()}
+function pick(i){const op=EV[S.ev].o[i];if(S.money<evCost(op))return;let msg=op[2]||'',fx=[op[1]];
+  if(op[1].g){const g=op[1].g,win=Math.random()<g.p;fx.push(win?g.w:g.l);msg=win?(g.mw||'Пощастило!'):(g.ml||'Не пощастило.')}
+  for(const e of fx){S.morale=cl(S.morale+(e.m||0),0,100);S.rep=Math.max(0,S.rep+(e.r||0));S.tp=Math.max(0,S.tp+(e.tp||0));S.money=Math.max(0,S.money+(e.$||0));
+    if(e.st){const k=ST[ri(0,ST.length-1)][0];S.st[k]=Math.min(99,S.st[k]+e.st)}}
+  S.evMsg=msg;S.ev=-1;save();hub()}
 function train(k){const cost=Math.ceil(S.st[k]**2/300);if(S.tp>=cost&&S.st[k]<99){S.tp-=cost;S.st[k]++;save();hub()}}
 function buyUp(k){const it=SHOP.find(x=>x.k==k),l=itLv(k);if(!it||l>=it.p.length||S.money<it.p[l])return;S.money-=it.p[l];S.items[k]=l+1;save();hub()}
 function buyIt(k){const it=BUY.find(x=>x.k==k);if(!it||S.money<it.c)return;S.money-=it.c;
@@ -146,7 +171,7 @@ if(k=='char'){S.rep+=3;S.morale=cl(S.morale+5,0,100)}
 if(k=='camp'){S.tp+=60;S.morale=cl(S.morale+6,0,100)}
 if(k=='lux'){S.morale=cl(S.morale+10,0,100);S.rep+=1}
 save();hub()}
-function simM(){const f=fix(),my=CL[S.club].s*(.9+S.morale/500)+(ovr()-50)*.2,op=CL[f.opp].s;
+function simM(){const f=fix(),my=tmMe(f).s*(.9+S.morale/500)+(ovr()-50)*.2,op=tmOp(f).s;
 const gf=pois(1.3*Math.pow(my/op,1.6)),ga=pois(1.3*Math.pow(op/my,1.6)),st={g:0,a:0,po:ri(2,8),tk:ri(0,3),lo:ri(1,5),sv:S.pos=='G'?ri(1,6):0,sh:0,pa:0};
 const pg={F:.45,M:.22,D:.07,G:0}[S.pos];for(let i=0;i<gf;i++){if(Math.random()<pg)st.g++;else if(Math.random()<pg*.8)st.a++}
 after(f,gf,ga,st,1)}
@@ -160,9 +185,9 @@ function ov(){if(S.phase=='window')return win();const f=fix(),pos=order().indexO
 return `<div class="row sp"><h2>${esc(S.name)}</h2><button class=sm onclick="menu()">☰ Меню</button></div>
 <div class=card><div class=row><div class=av style="background:${KITS[S.kit]}"><i style="background:${SK[S.skin]}"></i></div><div style="flex:1"><b>${POS[S.pos]} · ${S.age} р.</b><div class=mut><b style="color:${col(S.club)}">●</b> ${CL[S.club].n} · ${LG[S.lg].f} ${pos} місце</div><div class=mut>Сезон ${S.season} · €${S.wage}k/матч · контракт ${S.yrs} р.</div></div><div class=ovr>${ovr()}</div></div>
 <div class="mut" style="margin-top:10px">Мораль ${S.morale}</div><div class=bar><i style="width:${S.morale}%"></i></div><div class=mut style="margin-top:8px">Репутація ${S.rep} · Гроші €${S.money}k · XP ${S.tp}</div></div>
-${S.ev>=0?evC():fxC(f)}${goalsCard()}`}
-function evC(){const e=EV[S.ev];return `<div class=card><b>Подія</b><p>${e.t}</p>${e.o.map((o,i)=>`<button class=btn onclick="pick(${i})">${o[0]}</button>`).join('')}</div>`}
-function fxC(f){const o=CL[f.opp];return `<div class=card><div class=mut>${f.name}${f.t=='l'?(f.home?' · вдома':' · на виїзді'):''}</div><h2 style="margin:8px 0"><span style="color:${col(S.club)}">●</span> ${CL[S.club].n}<br><span style="color:${col(f.opp)}">●</span> ${o.n} <span class=mut>(сила ${o.s})</span></h2>
+${S.evMsg?`<div class=card>💬 ${S.evMsg}</div>`:''}${S.ev>=0?evC():fxC(f)}${natCard()}${goalsCard()}`}
+function evC(){const e=EV[S.ev];return `<div class=card><b>Подія</b><p>${e.t}</p>${e.o.map((o,i)=>`<button class=btn ${S.money<evCost(o)?'disabled':''} onclick="pick(${i})">${o[0]}</button>`).join('')}</div>`}
+function fxC(f){const o=tmOp(f),me=tmMe(f);return `<div class=card><div class=mut>${f.name}${f.t=='l'?(f.home?' · вдома':' · на виїзді'):''}</div><h2 style="margin:8px 0"><span style="color:${colN(me.n)}">●</span> ${me.n}<br><span style="color:${colN(o.n)}">●</span> ${o.n} <span class=mut>(сила ${o.s})</span></h2>
 <button class="btn g" onclick="play()">⚽ Грати матч</button><button class=btn onclick="simM()">⏩ Симуляція (менше XP)</button></div>`}
 function awardRow(title,a){
   if(!a||!a.name)return '';
@@ -217,11 +242,11 @@ function shp(){
 }
 function sts(){const t=S.tot;
 const mine=(S.awards||[]).reduce((n,a)=>n+[a.ball,a.boot,a.gk].filter(x=>x&&x.isUser).length,0);
-return `<h2>Статистика</h2><div class=card><div class="row sp"><span>Матчі</span><b>${t.a}</b></div><div class="row sp"><span>Голи</span><b>${t.g}</b></div><div class="row sp"><span>Передачі</span><b>${t.s}</b></div><div class="row sp"><span>Сейви</span><b>${t.sv||0}</b></div><div class="row sp"><span>Середня оцінка</span><b>${t.a?(t.r/t.a).toFixed(2):'—'}</b></div><div class="row sp"><span>Трофеї</span><b>${t.t} 🏆</b></div><div class="row sp"><span>Особисті нагороди</span><b>${mine} 🏅</b></div><div class="row sp"><span>Виконано цілей</span><b>${t.gd||0} 🎯</b></div></div>
+return `<h2>Статистика</h2><div class=card><div class="row sp"><span>Матчі</span><b>${t.a}</b></div><div class="row sp"><span>Голи</span><b>${t.g}</b></div><div class="row sp"><span>Передачі</span><b>${t.s}</b></div><div class="row sp"><span>Сейви</span><b>${t.sv||0}</b></div><div class="row sp"><span>Середня оцінка</span><b>${t.a?(t.r/t.a).toFixed(2):'—'}</b></div><div class="row sp"><span>Трофеї</span><b>${t.t} 🏆</b></div><div class="row sp"><span>Особисті нагороди</span><b>${mine} 🏅</b></div><div class="row sp"><span>Виконано цілей</span><b>${t.gd||0} 🎯</b></div></div>${S.nat?`<h3>Збірна</h3><div class=card><div class="row sp"><span>${NT[S.nat.c].f} ${NT[S.nat.c].n}</span><b>${S.nat.caps} матчів</b></div><div class="row sp"><span>Голи за збірну</span><b>${S.nat.g}</b></div><div class="row sp"><span>Асисти за збірну</span><b>${S.nat.a}</b></div><div class="row sp"><span>Викликів</span><b>${S.nat.called||0}</b></div></div>`:''}
 <h3>Сезони</h3>${S.hist.map(h=>`<div class=card><b>Сезон ${h.s} · ${h.c}</b><div class=mut>${h.pos} місце · ${h.a} матчів · ${h.g} г · ${h.as} п · ${h.r} · рейтинг ${h.o}</div></div>`).join('')||'<p class=mut>Поки що порожньо.</p>'}
 <h3>Нагороди</h3>${(S.awards||[]).slice().reverse().map(a=>`<div class=card><b>Сезон ${a.season}</b><div class=mut>🥇 ${esc(a.ball.name)}${a.ball.isUser?' ⭐':''} · 👟 ${esc(a.boot.name)}${a.boot.isUser?' ⭐':''} · 🧤 ${esc(a.gk.name)}${a.gk.isUser?' ⭐':''}</div></div>`).join('')||'<p class=mut>Поки що немає.</p>'}
 <h3>Досягнення</h3>${ach()}<button class=btn style="margin-top:12px" onclick="menu()">Головне меню</button>`}
-function post(){const s=L.st;lastTab=null;app.innerHTML=`<div class=scr style="text-align:center"><div class=mut>${L.title}${L.sim?' · симуляція':''}</div><h2 style="margin-top:4px">${L.res}</h2><div class=score>${L.gf}:${L.ga}</div><div class=mut>${CL[S.club].n} — ${CL[L.opp].n}</div>
+function post(){const s=L.st;lastTab=null;app.innerHTML=`<div class=scr style="text-align:center"><div class=mut>${L.title}${L.sim?' · симуляція':''}</div><h2 style="margin-top:4px">${L.res}</h2><div class=score>${L.gf}:${L.ga}</div><div class=mut>${L.mn} — ${L.on}</div>
 <div class=card style="margin-top:14px"><div class=mut>Оцінка гравця</div><div class=big style="color:${L.r>=7?'var(--g)':L.r>=5.5?'var(--b)':'var(--r)'}">${L.r}</div><div class="row sp" style="justify-content:space-around"><span>⚽ ${s.g}</span><span>🅰 ${s.a}</span><span>🎩 ${s.po}</span><span>🛡 ${s.tk}</span>${S.pos=='G'?`<span>🧤 ${s.sv}</span>`:''}</div></div>
 <div class=card>+${L.xp} XP · мораль ${L.dm>=0?'+':''}${L.dm} · +€${L.inc}k${L.note?`<br>${L.note}`:''}</div>${S.phase=='window'?'<div class=card>🏁 Сезон завершено!</div>':''}<button class="btn g" onclick="tab='o';hub()">Далі</button></div>`}
 
@@ -294,3 +319,18 @@ function penUI(){const P=PN,row=a=>a.map(x=>x?'⚽':'❌').join(' ')||'—';
       :`<button class="btn b" onclick="penPick(-1)">▶ ${mine?'Удар твоєї команди':'Удар суперника'}</button>`}
   app.innerHTML=`<div class=scr style="text-align:center"><div class=mut>${P.f.name}</div><h2>Серія пенальті</h2><div class=score>${P.a}:${P.b}</div>
 <div class=card><div class="row sp"><span>${esc(CL[S.club].n)}</span><span>${row(P.la)}</span></div><div class="row sp" style="margin-top:6px"><span>${esc(CL[P.f.opp].n)}</span><span>${row(P.lb)}</span></div></div>${ctl}</div>`}
+
+/* ---------- ЗБІРНА ---------- */
+const tmMe=f=>f&&f.t=='n'?NT[S.nat.c]:CL[S.club];
+const tmOp=f=>f&&f.t=='n'?NT[f.opp]:CL[f.opp];
+function natRes(gf,ga,st,r){const N=S.nat;N.caps++;N.g+=st.g;N.a+=st.a;
+  if(st.g>0)N.news=`⚽ Гол за збірну! Всього: ${N.g}`;else N.news=gf>ga?'🏆 Збірна перемогла!':gf<ga?'Збірна програла.':'Нічия.'}
+function natCard(){
+  const N=S.nat;
+  if(N===null)return `<div class=card><b>🌍 Збірна</b><div class=mut style="margin:4px 0 8px">Ти ще не обрав збірну. Обери країну — тебе можуть викликати з наступного сезону.</div><button class=btn style="margin:0" onclick="natScr()">Обрати збірну</button></div>`;
+  if(!N)return '';
+  const t=NT[N.c],soon=S.season<N.from;
+  return `<div class=card><div class="row sp"><b>${t.f} ${esc(t.n)}</b><span class=mut>сила ${t.s}</span></div><div class=mut style="margin-top:4px">${soon?'Виклики почнуться з наступного сезону.':`Шанс виклику: <b style="color:var(--g)">${Math.round(callChance()*100)}%</b> · матчів ${N.caps} · голів ${N.g}`}</div>${N.news?`<div style="margin-top:6px">${N.news}</div>`:''}</div>`}
+let npv=-1;
+function natScr(){npv=NT.findIndex(n=>n.id=='UA');app.innerHTML=`<div class=scr><h2>Обери збірну</h2><select onchange="npv=+this.value">${NT.map((n,i)=>`<option value=${i} ${npv==i?'selected':''}>${n.f} ${n.n} · сила ${n.s}</option>`).join('')}</select><p class=mut>Вибір остаточний. Чим слабша збірна, тим легше потрапити до складу.</p><button class="btn g" onclick="natSet()">Підтвердити</button><button class=btn onclick="tab='o';hub()">Назад</button></div>`}
+function natSet(){if(npv<0)return;S.nat={c:npv,from:S.season+1,caps:0,g:0,a:0,dec:{},opp:{},news:'',called:0};save();tab='o';hub()}
