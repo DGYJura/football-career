@@ -94,7 +94,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
 const hueOf=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;return h};
 const colN=n=>`hsl(${hueOf(n)} 65% 50%)`;const col=i=>colN(CL[i].n);
 const ovr=()=>Math.round(Object.entries(WT[S.pos]).reduce((a,[k,w])=>a+S.st[k]*w,0));
-const wageFor=s=>Math.round(ovr()**2/90*(.6+s/80)*(1+S.rep/200)*(1+.08*itLv('agent')));
+const wageFor=s=>Math.round(ovr()**2/90*(.6+s/80)*(1+Math.min(S.rep,100)/200)*cl(1-(ovr()-70)/60,.35,1)*(1+.08*itLv('agent')));
 /* 3 слоти збереження */
 const KEYS=['kar_v3','kar_slot2','kar_slot3'];let SLOT=0;
 try{SLOT=cl(+localStorage.getItem('kar_slot')||0,0,2)}catch(e){}
