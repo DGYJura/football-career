@@ -103,3 +103,21 @@ const loadSlot=i=>{try{return JSON.parse(localStorage.getItem(KEYS[i]))}catch(e)
 const save=()=>{try{localStorage.setItem(KEYS[SLOT],JSON.stringify(S))}catch(e){}};
 const load=()=>loadSlot(SLOT);
 const pois=l=>{let e=Math.exp(-l),k=0,p=1;do{k++;p*=Math.random()}while(p>e);return k-1};
+
+/* ---------- Версія, ролі в складі, склади клубів ---------- */
+const VER='1.5.0';
+const ROLES=[{min:75,n:'⭐ Ключовий гравець',start:1,sub:1},{min:50,n:'✅ Основний склад',start:.9,sub:1},{min:30,n:'🔄 Ротація',start:.55,sub:.8},{min:15,n:'🪑 Запасний',start:.2,sub:.65},{min:0,n:'🚫 Лава запасних',start:0,sub:.3}];
+const roleOf=t=>ROLES.find(r=>t>=r.min);
+const _sq={};
+function squad(li,ci){
+  const key=li+'_'+ci;if(_sq[key])return _sq[key];
+  const base=LG[li].t[ci].s,[F,Ln]=NAMES[li]||NAMES[0];
+  let s=(li*7919+ci*104729+777)>>>0;
+  const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296},rr=(a,b)=>a+r()*(b-a);
+  const used=new Set(roster(li,ci).map(p=>p.name)),out=[],best={};
+  roster(li,ci).forEach(p=>{const o=Math.round(base+rr(-1,6));out.push({name:p.name,role:p.role,o,slot:p.slot});best[p.role]=Math.max(best[p.role]||0,o)});
+  const add=(role,n,off)=>{for(let i=0;i<n;i++){let name;do{name=F[Math.floor(r()*F.length)]+' '+Ln[Math.floor(r()*Ln.length)]}while(used.has(name));used.add(name);
+    let o=Math.round(base+off+rr(-4,5));if(best[role]!=null)o=Math.min(o,best[role]-1);out.push({name,role,o})}};
+  add('G',1,-8);add('D',5,-3);add('M',4,-4);add('F',2,-5);
+  return _sq[key]=out}
+function xi(sq){const pk=(r,n)=>sq.filter(p=>p.role==r).sort((a,b)=>b.o-a.o).slice(0,n);return new Set([...pk('G',1),...pk('D',2),...pk('M',2),...pk('F',2)])}
