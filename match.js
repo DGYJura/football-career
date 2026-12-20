@@ -2,7 +2,7 @@
 const MT={a:'⚔ АТАКА',d:'🛡 ОБОРОНА'};let paused=false;
 const SX=1.25; /* масштаб дистанцій під більше поле */
 function play(){const f=fix();paused=false;act=null;
-app.innerHTML=`<div class=hud><b style="color:${col(S.club)}">${esc(CL[S.club].n.split(' ')[0])}</b><span id=sc>0:0</span><b style="color:${col(f.opp)}">${esc(CL[f.opp].n.split(' ')[0])}</b><span id=tm class=mut style="font-size:16px">0'</span><span><button class=sm onclick="pz()">⏸</button> <button class=sm onclick="skipM()">⏭</button></span></div>
+app.innerHTML=`<div class=hud><b style="color:${colN(tmMe(f).n)}">${esc(tmMe(f).n.split(' ')[0])}</b><span id=sc>0:0</span><b style="color:${colN(tmOp(f).n)}">${esc(tmOp(f).n.split(' ')[0])}</b><span id=tm class=mut style="font-size:16px">0'</span><span><button class=sm onclick="pz()">⏸</button> <button class=sm onclick="skipM()">⏭</button></span></div>
 <div id=cw><canvas id=cv></canvas></div><div class=ctl><div id=jb><i id=jk></i></div><div class=kh>WASD / стрілки — рух · Пробіл або X — удар · Z — пас · P — пауза · мишка по полю: ЛКМ — удар, ПКМ — пас</div><div class=bt><button id=bp>↗<small>ПАС</small></button><button id=bs>⚽<small>УДАР</small></button></div></div>`;
 M=mk(f);fit();bind();nextMoment();let last=0;
 const loop=ts=>{if(!M)return;const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(!paused)upd(dt);draw();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
@@ -18,15 +18,15 @@ const FORM=[['G',.5,.95],['D',.295,.8],['D',.705,.8],['M',.227,.63],['M',.773,.6
 const SHIRT=[1,4,5,8,10,9,11];
 
 function mk(f){
-const hA=hueOf(CL[S.club].n),hB=hueOf(CL[f.opp].n);let dh=Math.abs(hA-hB);dh=Math.min(dh,360-dh);
-const cA=col(S.club),cB=dh<40?'#ffffff':col(f.opp);
+const hA=hueOf(tmMe(f).n),hB=hueOf(tmOp(f).n);let dh=Math.abs(hA-hB);dh=Math.min(dh,360-dh);
+const cA=colN(tmMe(f).n),cB=dh<40?'#ffffff':colN(tmOp(f).n);
 const team=(t,s)=>FORM.map((r,i)=>({
   team:t,role:r[0],bx:r[1]*W,by:t?H-r[2]*H:r[2]*H,
   hx:0,hy:0,x:0,y:0,vx:0,vy:0,face:t?1.57:-1.57,
   tcd:0,dash:0,dcd:0,u:0,spd:s,sht:s,pas:s,dri:s,sta:s,def:s,ht:0,
   n:SHIRT[i],col:r[0]=='G'?(t?'#8be04e':'#ffb020'):(t?cB:cA)
 }));
-const A=team(0,CL[S.club].s),B=team(1,CL[f.opp].s);
+const A=team(0,tmMe(f).s),B=team(1,tmOp(f).s);
 const uIdx={G:0,D:1,M:3,F:5}[S.pos];
 const u=A[uIdx];
 u.u=1;Object.assign(u,S.st);u.n=7;u.col=KITS[S.kit];u.skin=SK[S.skin];
@@ -38,9 +38,9 @@ return{f,P:[...A,...B],
 }
 const pickT=()=>Math.random()<{F:.85,M:.5,D:.2,G:.12}[S.pos]?'a':'d';
 
-function bgGoals(g){const m=M,my=CL[S.club].s,op=CL[m.f.opp].s;let s='';
+function bgGoals(g){const m=M,my=tmMe(m.f).s,op=tmOp(m.f).s;let s='';
 for(const t of[0,1]){const r=t?op/my:my/op;
-  if(Math.random()<g*.0105*r*r){m.sc[t]++;s+=`\n⚽ ${m.min}' гол: ${t?CL[m.f.opp].n:CL[S.club].n}`}
+  if(Math.random()<g*.0105*r*r){m.sc[t]++;s+=`\n⚽ ${m.min}' гол: ${t?tmOp(m.f).n:tmMe(m.f).n}`}
 }return s}
 
 function nextMoment(){const m=M;m.mi++;
